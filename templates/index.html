@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html>
 <head>
-    <title>Precipitation Forecast - Kingston, London</title>
+    <title>Will it rain in Kingston?</title>
     <style>
         body {
             font-family: Arial, sans-serif;
@@ -9,16 +9,12 @@
             margin: 50px auto;
             padding: 20px;
             text-align: center;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            background: #667eea;
             min-height: 100vh;
             color: white;
         }
         .container {
-            background: rgba(255, 255, 255, 0.1);
-            border-radius: 15px;
-            padding: 30px;
-            backdrop-filter: blur(10px);
-            box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.37);
+            padding: 20px;
         }
         h1 {
             margin-top: 0;
@@ -51,10 +47,117 @@
         }
         #result {
             margin-top: 20px;
-            padding: 20px;
-            background: rgba(255, 255, 255, 0.1);
-            border-radius: 10px;
             min-height: 100px;
+            text-align: left;
+        }
+        .day-group {
+            margin: 15px 0;
+        }
+        .day-group.next-day {
+            margin: 20px 0;
+        }
+        @media (min-width: 800px) {
+            .day-group {
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+                row-gap: 10px;
+                column-gap: 30px;
+                align-items: start;
+                position: relative;
+            }
+            .day-header {
+                grid-column: 1 / -1;
+            }
+            .forecast-item:not(:last-child)::after {
+                display: none;
+            }
+            .day-group::after {
+                content: '';
+                position: absolute;
+                left: 50%;
+                top: 50px;
+                bottom: 0;
+                width: 1px;
+                background: rgba(255, 255, 255, 0.3);
+                transform: translateX(-50%);
+            }
+        }
+        .day-header {
+            font-size: 1.5em;
+            font-weight: bold;
+            margin-bottom: 8px;
+        }
+        .day-group.next-day .day-header {
+            font-size: 1.8em;
+        }
+        .forecast-item {
+            margin: 0px 0;
+            padding: 8px 0;
+            color: white;
+        }
+        .forecast-period-label {
+            font-size: 1.2em;
+            font-weight: bold;
+            margin-bottom: 5px;
+            text-transform: uppercase;
+            opacity: 0.9;
+        }
+        .forecast-item .date-time {
+            font-size: 1em;
+            font-weight: bold;
+            margin-bottom: 8px;
+        }
+        .day-group.next-day .forecast-item .date-time {
+            font-size: 1.1em;
+        }
+        .day-group.next-day .forecast-period-label {
+            font-size: 1.3em;
+        }
+        .forecast-item .probability {
+            font-size: 2em;
+            font-weight: bold;
+            margin: 10px 0;
+        }
+        .day-group.next-day .forecast-item .probability {
+            font-size: 2.3em;
+        }
+        .forecast-item .precipitation {
+            font-size: 2em;
+            font-weight: bold;
+            margin: 10px 0;
+        }
+        .day-group.next-day .forecast-item .precipitation {
+            font-size: 2.3em;
+        }
+        /* Risk-based color coding - shades of red */
+        .forecast-item.risk-low .probability,
+        .forecast-item.risk-low .precipitation {
+            color: rgba(200, 200, 200, 0.7);
+        }
+        .forecast-item.risk-medium .probability,
+        .forecast-item.risk-medium .precipitation {
+            color: rgba(255, 120, 120, 0.8);
+        }
+        .forecast-item.risk-high .probability,
+        .forecast-item.risk-high .precipitation {
+            color: rgba(255, 80, 80, 1);
+        }
+        .forecast-item.risk-very-high .probability,
+        .forecast-item.risk-very-high .precipitation {
+            color: rgba(255, 40, 40, 1);
+        }
+        .time-period {
+            font-size: 0.85em;
+            opacity: 0.8;
+            margin-top: 5px;
+        }
+        .forecast-stats {
+            display: flex;
+            gap: 20px;
+            margin-top: 10px;
+        }
+        .stat-item {
+            flex: 1;
         }
         .error {
             color: #ffcccc;
@@ -66,12 +169,11 @@
 </head>
 <body>
     <div class="container">
-        <h1>🌧️ Precipitation Forecast - local</h1>
-        <p>Kingston, London</p>
+        <h1>Will it rain in Kingston?</h1>
         <div id="result">
-            <p class="loading">Click to load precipitation probability for the next hour...</p>
+            <p class="loading">Click to load precipitation forecasts...</p>
         </div>
-        <button onclick="loadPrecipitation()">Get Next Hour Forecast</button>
+        <button onclick="loadPrecipitation()">Get Forecasts</button>
     </div>
 
     <script>
@@ -88,18 +190,117 @@
                     return;
                 }
                 
-                const probability = Math.round(data.precipitation_probability);
-                const time = new Date(data.next_hour).toLocaleString('en-GB', {
-                    weekday: 'short',
-                    hour: '2-digit',
-                    minute: '2-digit'
+                if (!data.forecasts || data.forecasts.length === 0) {
+                    resultDiv.innerHTML = '<p>No forecasts found for the specified times.</p>';
+                    return;
+                }
+                
+                // Group forecasts by date
+                const forecastsByDate = {};
+                data.forecasts.forEach(forecast => {
+                    const dateKey = forecast.date;
+                    if (!forecastsByDate[dateKey]) {
+                        forecastsByDate[dateKey] = [];
+                    }
+                    forecastsByDate[dateKey].push(forecast);
                 });
                 
-                resultDiv.innerHTML = `
-                    <p class="time-info">Next Hour: ${time}</p>
-                    <div class="precipitation-display">${probability}%</div>
-                    <p>Chance of Precipitation</p>
-                `;
+                // Sort dates (earliest first = next day)
+                const sortedDates = Object.keys(forecastsByDate).sort();
+                
+                // Get today's date for comparison
+                const today = new Date();
+                today.setHours(0, 0, 0, 0);
+                
+                let html = '';
+                sortedDates.forEach((dateKey, dayIndex) => {
+                    const forecasts = forecastsByDate[dateKey];
+                    const firstForecast = forecasts[0];
+                    const forecastDate = new Date(firstForecast.date + 'T00:00:00');
+                    
+                    // Determine if this is the next day (first day in sorted list)
+                    const isNextDay = dayIndex === 0;
+                    
+                    // Format day header
+                    const dateStr = forecastDate.toLocaleDateString('en-GB', { 
+                        weekday: 'short', 
+                        day: 'numeric', 
+                        month: 'short'
+                    });
+                    
+                    // Add "Today" or "Tomorrow" label if applicable
+                    const daysDiff = Math.floor((forecastDate - today) / (1000 * 60 * 60 * 24));
+                    let dayLabel = '';
+                    if (daysDiff === 0) {
+                        dayLabel = ' (Today)';
+                    } else if (daysDiff === 1) {
+                        dayLabel = ' (Tomorrow)';
+                    }
+                    
+                    html += `
+                        <div class="day-group ${isNextDay ? 'next-day' : ''}">
+                            <div class="day-header">${dateStr}${dayLabel}</div>
+                    `;
+                    
+                    // Sort forecasts by hour for this day (morning first, then afternoon)
+                    forecasts.sort((a, b) => a.hour - b.hour);
+                    
+                    forecasts.forEach(forecast => {
+                        const probability = Math.round(forecast.precipitation_probability);
+                        const precipitation = parseFloat(forecast.precipitation);
+                        
+                        // Determine risk level based on probability and precipitation
+                        // Higher values = higher risk = more prominent colors
+                        let riskClass = 'risk-low';
+                        const riskScore = probability * 0.6 + Math.min(precipitation * 10, 40); // Weight probability more
+                        
+                        if (riskScore >= 60) {
+                            riskClass = 'risk-very-high';
+                        } else if (riskScore >= 40) {
+                            riskClass = 'risk-high';
+                        } else if (riskScore >= 20) {
+                            riskClass = 'risk-medium';
+                        }
+                        
+                        // Determine period label
+                        const periodLabel = forecast.hour === 7 ? 'Morning' : 'Afternoon';
+                        
+                        // Format time range to am/pm format
+                        const formatTimeRange = (timeRange) => {
+                            const [start, end] = timeRange.split('-');
+                            const startHour = parseInt(start.split(':')[0]);
+                            const endHour = parseInt(end.split(':')[0]);
+                            
+                            const formatHour = (hour) => {
+                                if (hour === 0) return '12am';
+                                if (hour < 12) return `${hour}am`;
+                                if (hour === 12) return '12pm';
+                                return `${hour - 12}pm`;
+                            };
+                            
+                            return `${formatHour(startHour)}-${formatHour(endHour)}`;
+                        };
+                        
+                        html += `
+                            <div class="forecast-item ${riskClass}">
+                                <div class="forecast-period-label">${periodLabel}</div>
+                                <div class="date-time">${formatTimeRange(forecast.time_range)}</div>
+                                <div class="forecast-stats">
+                                    <div class="stat-item">
+                                        <div class="probability">${probability}%</div>
+                                    </div>
+                                    ${precipitation > 0 ? `<div class="stat-item">
+                                        <div class="precipitation">${precipitation.toFixed(1)} mm</div>
+                                    </div>` : ''}
+                                </div>
+                            </div>
+                        `;
+                    });
+                    
+                    html += `</div>`;
+                });
+                
+                resultDiv.innerHTML = html;
             } catch (error) {
                 resultDiv.innerHTML = `<p class="error"><strong>Error:</strong> ${error.message}</p>`;
             }
