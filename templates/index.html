@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html>
 <head>
-    <title>My Railway Test App - made by Francis</title>
+    <title>Precipitation Forecast - Kingston, London</title>
     <style>
         body {
             font-family: Arial, sans-serif;
@@ -9,38 +9,106 @@
             margin: 50px auto;
             padding: 20px;
             text-align: center;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            color: white;
+        }
+        .container {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 15px;
+            padding: 30px;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.37);
+        }
+        h1 {
+            margin-top: 0;
+            font-size: 2.5em;
+        }
+        .precipitation-display {
+            font-size: 4em;
+            font-weight: bold;
+            margin: 30px 0;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3);
+        }
+        .time-info {
+            font-size: 1.2em;
+            opacity: 0.9;
+            margin-bottom: 20px;
         }
         button {
-            padding: 10px 20px;
+            padding: 12px 30px;
             font-size: 16px;
             cursor: pointer;
+            background: rgba(255, 255, 255, 0.2);
+            border: 2px solid white;
+            color: white;
+            border-radius: 25px;
+            transition: all 0.3s;
+        }
+        button:hover {
+            background: rgba(255, 255, 255, 0.3);
+            transform: scale(1.05);
         }
         #result {
             margin-top: 20px;
-            padding: 15px;
-            background: #f0f0f0;
-            border-radius: 5px;
+            padding: 20px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+            min-height: 100px;
+        }
+        .error {
+            color: #ffcccc;
+        }
+        .loading {
+            opacity: 0.7;
         }
     </style>
 </head>
 <body>
-    <h1>🚂 Railway Test App</h1>
-    <p>Simple Python + JavaScript deployment</p>
-    <button onclick="testAPI()">Test API Call</button>
-    <div id="result"></div>
+    <div class="container">
+        <h1>🌧️ Precipitation Forecast</h1>
+        <p>Kingston, London</p>
+        <div id="result">
+            <p class="loading">Click to load precipitation probability for the next hour...</p>
+        </div>
+        <button onclick="loadPrecipitation()">Get Next Hour Forecast</button>
+    </div>
 
     <script>
-        async function testAPI() {
+        async function loadPrecipitation() {
+            const resultDiv = document.getElementById('result');
+            resultDiv.innerHTML = '<p class="loading">Loading...</p>';
+            
             try {
-                const response = await fetch('/api/hello');
+                const response = await fetch('/api/weather');
                 const data = await response.json();
-                document.getElementById('result').innerHTML = 
-                    `<strong>Success!</strong><br>Message: ${data.message}`;
+                
+                if (data.error) {
+                    resultDiv.innerHTML = `<p class="error"><strong>Error:</strong> ${data.error}</p>`;
+                    return;
+                }
+                
+                const probability = Math.round(data.precipitation_probability);
+                const time = new Date(data.next_hour).toLocaleString('en-GB', {
+                    weekday: 'short',
+                    hour: '2-digit',
+                    minute: '2-digit'
+                });
+                
+                resultDiv.innerHTML = `
+                    <p class="time-info">Next Hour: ${time}</p>
+                    <div class="precipitation-display">${probability}%</div>
+                    <p>Chance of Precipitation</p>
+                `;
             } catch (error) {
-                document.getElementById('result').innerHTML = 
-                    `<strong>Error:</strong> ${error.message}`;
+                resultDiv.innerHTML = `<p class="error"><strong>Error:</strong> ${error.message}</p>`;
             }
         }
+        
+        // Auto-load on page load
+        window.onload = function() {
+            loadPrecipitation();
+        };
     </script>
 </body>
 </html>
